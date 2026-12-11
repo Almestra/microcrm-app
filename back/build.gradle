@@ -4,6 +4,7 @@ plugins {
 	id 'org.springframework.boot' version '3.2.5'
 	id 'io.spring.dependency-management' version '1.1.4'
 	id 'com.adarshr.test-logger' version '4.0.0'
+	id 'org.sonarqube' version '7.6.0.18749'
 }
 
 group = 'com.openclassroom.devops.orion'
@@ -37,4 +38,16 @@ jacocoTestReport {
     reports {
         xml.required = true
     }
+}
+
+sonar {
+    properties {
+        property 'sonar.projectKey', 'almestra_microcrm-app_back'
+        property 'sonar.organization', 'almestra'
+        property 'sonar.coverage.jacoco.xmlReportPaths', 'build/reports/jacoco/test/jacocoTestReport.xml'
+    }
+}
+
+tasks.named('sonar') {
+    dependsOn jacocoTestReport
 }
