@@ -52,3 +52,7 @@ sonar {
 tasks.named('sonar') {
     dependsOn jacocoTestReport
 }
+
+tasks.named('bootJar') {
+    archiveFileName = "${rootProject.name}.jar"
+}
