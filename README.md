@@ -49,7 +49,7 @@ Ce [monorepo](https://en.wikipedia.org/wiki/Monorepo) contient les 2 composantes
 3. Démarrer le service:
 
    ```shell
-   java -jar build/libs/microcrm-0.0.1-SNAPSHOT.jar
+   java -jar build/libs/microcrm.jar
    ```
 
 Puis ouvrir l'URL http://localhost:8080 dans votre navigateur.
@@ -140,16 +140,16 @@ docker run -it --rm -p 8080:8080 orion-microcrm-back:latest
 
 L'API sera disponible sur http://localhost:8080.
 
-#### Tout en un
+#### Application complète
 
 ```shell
-docker build --target standalone -t orion-microcrm-standalone:latest .
+docker compose up -d --wait --build
 ```
 
-##### Exécuter l'image
+La commande construit les images, puis rend la main quand le front et le back répondent. L'application sera disponible sur https://localhost et l'API sur http://localhost:8080.
+
+Pour l'arrêter :
 
 ```shell
-docker run -it --rm -p 8080:8080 -p 80:80 -p 443:443 orion-microcrm-standalone:latest
+docker compose down
 ```
-
-L'application sera disponible sur https://localhost et l'API sur http://localhost:8080.

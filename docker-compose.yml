@@ -1,0 +1,41 @@
+services:
+  front:
+    build:
+      context: .
+      target: front
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /data:uid=10002,gid=10002,mode=0700
+    mem_limit: 128m
+    cpus: 1
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--no-check-certificate", "https://localhost/"]
+      start_period: 30s
+
+  back:
+    build:
+      context: .
+      target: back
+    ports:
+      - "127.0.0.1:8080:8080"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    cpus: 2
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/persons"]
+      start_period: 30s
