@@ -161,3 +161,40 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:$GITHUB_SHA"
+
+  smoke-test:
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the published images
+        run: docker compose up -d --wait --pull always --no-build
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose logs
+
+  promote:
+    needs: smoke-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - name: Move latest to the tested images
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in back front; do
+            image="ghcr.io/almestra/microcrm-app/$service"
+            docker buildx imagetools create -t "$image:latest" "$image:$GITHUB_SHA"
+          done
