@@ -18,6 +18,9 @@ repositories {
 	mavenCentral()
 }
 
+// Fixes critical CVEs in Tomcat 10.1.20 from Spring Boot 3.2.5; remove when upgrading Spring Boot
+ext['tomcat.version'] = '10.1.63'
+
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
