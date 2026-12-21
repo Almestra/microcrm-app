@@ -116,3 +116,48 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+
+  image:
+    needs: all-green
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [back, front]
+    env:
+      SERVICE: ${{ matrix.service }}
+      IMAGE: ghcr.io/almestra/microcrm-app/${{ matrix.service }}
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --target "$SERVICE" -t "$IMAGE:$GITHUB_SHA" .
+
+      - name: Export the image for the scan
+        run: docker save -o image.tar "$IMAGE:$GITHUB_SHA"
+
+      - name: Report high and critical vulnerabilities
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --input image.tar --no-progress --severity HIGH,CRITICAL
+
+      - name: Block fixable critical vulnerabilities
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+            image --input image.tar --no-progress --severity CRITICAL --ignore-unfixed --exit-code 1
+
+      - name: Publish the image
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
