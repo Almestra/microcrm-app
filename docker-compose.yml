@@ -1,5 +1,6 @@
 services:
   front:
+    image: ghcr.io/almestra/microcrm-app/front:${TAG:-latest}
     build:
       context: .
       target: front
@@ -21,6 +22,7 @@ services:
       start_period: 30s
 
   back:
+    image: ghcr.io/almestra/microcrm-app/back:${TAG:-latest}
     build:
       context: .
       target: back
