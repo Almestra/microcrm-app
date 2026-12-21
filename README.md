@@ -153,3 +153,17 @@ Pour l'arrêter :
 ```shell
 docker compose down
 ```
+
+## Déploiement
+
+À chaque push sur `main`, après une CI verte, le workflow `.github/workflows/ci.yml` publie les images `back` et `front` sur GitHub Container Registry (GHCR) sous le SHA du commit, les lance ensemble pour un test de fumée, puis leur pose le tag `latest`. Les images sont publiques.
+
+Pour lancer le dernier couple validé, sans rien construire :
+
+```shell
+docker compose up -d --wait --pull always --no-build
+```
+
+Pour une version précise, mettre d'abord le SHA complet de son commit dans la variable `TAG`.
+
+Si GHCR refuse un envoi (`denied`), relancer les jobs en échec (*Re-run failed jobs*), seulement pour le dernier run de `main` : un run plus ancien ramènerait `latest` en arrière.
