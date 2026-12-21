@@ -1,0 +1,8 @@
+# Accepted vulnerabilities: one entry per CVE, justified, with an expiry date.
+# On its exp: date (00:00 UTC), an entry lapses and Trivy reports the CVE again.
+
+# CVE-2026-47884: spring-webmvc 6.1.6 (Spring Boot 3.2.5), XsltView path limitation (SSRF, RCE).
+# Fixed only in Spring Framework 7.0.9, hence Spring Boot 4: upgrade planned by 2027-04-30.
+# Not reachable: the back only exposes Spring Data REST, with no XSLT view.
+# Review this entry at once if an XSLT view is added.
+CVE-2026-47884 exp:2027-04-30
