@@ -85,9 +85,48 @@ services:
         api "_security/user/$$EDITOR_USERNAME" "{\"password\":\"$$(secret editor_password)\",\"roles\":[\"editor\"]}"
         echo "Accounts ready"
 
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0@sha256:3f5058edf5156bd99aa0c0fb0dac50a662f46e87b56fbbc64a98aa4b21a1e3d4
+    depends_on:
+      accounts:
+        condition: service_completed_successfully
+    volumes:
+      - ./elk/kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - kibana-data:/usr/share/kibana/data
+    ports:
+      - "127.0.0.1:5601:5601"
+    secrets:
+      - kibana_password
+      - kibana_encryption_key
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        KIBANA_SYSTEM_PASSWORD=$$(tr -d '\r\n' < /run/secrets/kibana_password)
+        KIBANA_ENCRYPTION_KEY=$$(tr -d '\r\n' < /run/secrets/kibana_encryption_key)
+        export KIBANA_SYSTEM_PASSWORD KIBANA_ENCRYPTION_KEY
+        exec /usr/local/bin/kibana-docker
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
 volumes:
   elasticsearch-config:
   elasticsearch-data:
+  kibana-data:
 
 secrets:
   elastic_password:
@@ -96,3 +135,5 @@ secrets:
     file: ./secrets/kibana_password.txt
   editor_password:
     file: ./secrets/editor_password.txt
+  kibana_encryption_key:
+    file: ./secrets/kibana_encryption_key.txt
