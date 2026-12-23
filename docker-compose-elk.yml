@@ -54,6 +54,37 @@ services:
       timeout: 10s
       retries: 120
 
+  accounts:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - EDITOR_USERNAME=${EDITOR_USERNAME:?set it in .env}
+    secrets:
+      - elastic_password
+      - kibana_password
+      - editor_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 64m
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        secret() { tr -d '\r\n' < "/run/secrets/$$1"; }
+        api() {
+          printf 'user = elastic:%s\ndata = %s\n' "$$(secret elastic_password)" "$$2" |
+            curl -sSf -o /dev/null --retry 5 -K - -H 'Content-Type: application/json' "http://elasticsearch:9200/$$1"
+        }
+        api _security/user/kibana_system/_password "{\"password\":\"$$(secret kibana_password)\"}"
+        api "_security/user/$$EDITOR_USERNAME" "{\"password\":\"$$(secret editor_password)\",\"roles\":[\"editor\"]}"
+        echo "Accounts ready"
+
 volumes:
   elasticsearch-config:
   elasticsearch-data:
@@ -61,3 +92,7 @@ volumes:
 secrets:
   elastic_password:
     file: ./secrets/elastic_password.txt
+  kibana_password:
+    file: ./secrets/kibana_password.txt
+  editor_password:
+    file: ./secrets/editor_password.txt
