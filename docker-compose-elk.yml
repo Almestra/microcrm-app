@@ -1,0 +1,63 @@
+name: microcrm-elk
+
+services:
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    volumes:
+      - elasticsearch-config:/usr/share/elasticsearch/config
+    secrets:
+      - elastic_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        tr -d '\r\n' < /run/secrets/elastic_password | bin/elasticsearch-keystore add --stdin --force bootstrap.password
+        echo "Keystore ready"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+    volumes:
+      - elasticsearch-config:/usr/share/elasticsearch/config
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /usr/share/elasticsearch/logs
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 | grep -q 'missing authentication credentials'"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
+volumes:
+  elasticsearch-config:
+  elasticsearch-data:
+
+secrets:
+  elastic_password:
+    file: ./secrets/elastic_password.txt
