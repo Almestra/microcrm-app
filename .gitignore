@@ -1,0 +1,3 @@
+# Local settings and passwords for docker-compose-elk.yml
+.env
+secrets/
