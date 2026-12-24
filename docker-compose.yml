@@ -17,6 +17,7 @@ services:
     mem_limit: 128m
     cpus: 1
     pids_limit: 128
+    init: true
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "--no-check-certificate", "https://localhost/"]
       start_period: 30s
