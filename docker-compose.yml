@@ -35,9 +35,19 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    environment:
+      LOGGING_CONFIG: classpath:logback-ecs.xml
+      LOGGING_FILE_NAME: /logs/microcrm.log
+      LOGGING_LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP: 100MB
+    volumes:
+      - back-logs:/logs
     mem_limit: 512m
     cpus: 2
     pids_limit: 512
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/persons"]
       start_period: 30s
+
+volumes:
+  back-logs:
+    name: microcrm-back-logs

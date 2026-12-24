@@ -40,6 +40,8 @@ FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503
 
 RUN addgroup -S -g 10001 spring && adduser -S -u 10001 -G spring spring
 
+RUN mkdir /logs && chown spring:spring /logs
+
 COPY --from=back-build /src/build/libs/microcrm.jar /app/back/microcrm.jar
 
 USER spring:spring
