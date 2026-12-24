@@ -28,6 +28,8 @@ FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20f
 
 RUN addgroup -S -g 10002 caddy && adduser -S -u 10002 -G caddy caddy
 
+RUN mkdir /logs && chown caddy:caddy /logs
+
 COPY --from=front-build /src/dist/microcrm/browser /app/front
 COPY misc/docker/Caddyfile /etc/caddy/Caddyfile
 
