@@ -42,6 +42,10 @@ services:
       LOGGING_CONFIG: classpath:logback-ecs.xml
       LOGGING_FILE_NAME: /logs/microcrm.log
       LOGGING_LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP: 100MB
+      SERVER_TOMCAT_ACCESSLOG_ENABLED: "true"
+      SERVER_TOMCAT_ACCESSLOG_DIRECTORY: /logs
+      SERVER_TOMCAT_ACCESSLOG_MAXDAYS: 7
+      SERVER_TOMCAT_ACCESSLOG_PATTERN: '{"ts_ms":%{msec}t,"method":"%m","uri":"%U","status":%s,"bytes":%B,"duration_us":%D}'
     volumes:
       - back-logs:/logs
     mem_limit: 512m
