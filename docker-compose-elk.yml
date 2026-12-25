@@ -126,10 +126,51 @@ services:
       timeout: 10s
       retries: 120
 
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.6.0@sha256:1d29ec360c788c3525e37e39440a230bbbeff250323bd9ef32761b8904cb518c
+    depends_on:
+      accounts:
+        condition: service_completed_successfully
+    environment:
+      - LS_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - ./elk/logstash/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - logstash-data:/usr/share/logstash/data
+      - back-logs:/logs/back:ro
+      - front-logs:/logs/front:ro
+    secrets:
+      - logstash_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:exec
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        MICROCRM_LOGSTASH_PASSWORD=$$(tr -d '\r\n' < /run/secrets/logstash_password)
+        export MICROCRM_LOGSTASH_PASSWORD
+        exec logstash
+
 volumes:
   elasticsearch-config:
   elasticsearch-data:
   kibana-data:
+  logstash-data:
+  back-logs:
+    name: microcrm-back-logs
+    external: true
+  front-logs:
+    name: microcrm-front-logs
+    external: true
 
 secrets:
   elastic_password:
