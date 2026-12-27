@@ -167,3 +167,50 @@ docker compose up -d --wait --pull always --no-build
 Pour une version précise, mettre d'abord le SHA complet de son commit dans la variable `TAG`.
 
 Si GHCR refuse un envoi (`denied`), relancer les jobs en échec (*Re-run failed jobs*), seulement pour le dernier run de `main` : un run plus ancien ramènerait `latest` en arrière.
+
+## Monitoring
+
+Une stack ELK (Elasticsearch, Logstash et Kibana) rassemble les logs du back, de l'API et du front dans un tableau de bord. Elle se lance à la main, à part de l'application et de la CI/CD, et demande environ 4 Go de mémoire libre.
+
+### Premier lancement
+
+1. Créer les mots de passe. Sous Windows, ouvrir d'abord Git Bash :
+
+   ```shell
+   mkdir -p secrets
+   for name in elastic_password kibana_password logstash_password editor_password kibana_encryption_key; do
+     openssl rand -hex 16 > "secrets/$name.txt"
+   done
+   cp .env.example .env
+   ```
+
+2. Dans `.env`, choisir un nom de compte pour Kibana (`EDITOR_USERNAME`), en lettres et chiffres.
+
+3. Lancer l'application, qui crée les volumes de logs, puis la stack ELK :
+
+   ```shell
+   docker compose up -d --wait --build
+   docker compose -f docker-compose-elk.yml up -d --wait
+   ```
+
+4. Se connecter à http://localhost:5601 avec ce compte et le mot de passe écrit dans `secrets/editor_password.txt`.
+
+5. Dans [les objets enregistrés de Kibana](http://localhost:5601/app/management/kibana/objects), importer `elk/kibana/dashboard.ndjson` avec les options par défaut.
+
+Le tableau de bord s'appelle `MicroCRM monitoring`. Choisir la période du jour pour voir tous les logs depuis minuit.
+
+### Lancements suivants
+
+Les mots de passe et le tableau de bord sont conservés. Pour relancer la stack ELK :
+
+```shell
+docker compose -f docker-compose-elk.yml up -d --wait
+```
+
+Pour l'arrêter :
+
+```shell
+docker compose -f docker-compose-elk.yml down
+```
+
+Avec `-v`, la commande efface aussi le tableau de bord, à importer de nouveau.
