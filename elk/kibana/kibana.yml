@@ -1,0 +1,13 @@
+# Defaults of the Kibana image, kept since this file replaces its kibana.yml
+server.host: "0.0.0.0"
+server.shutdownTimeout: "5s"
+elasticsearch.hosts: [ "http://elasticsearch:9200" ]
+monitoring.ui.container.elasticsearch.enabled: true
+
+# Password and key exported from the Docker secrets by the kibana service
+elasticsearch.username: kibana_system
+elasticsearch.password: ${KIBANA_SYSTEM_PASSWORD}
+xpack.encryptedSavedObjects.encryptionKey: ${KIBANA_ENCRYPTION_KEY}
+
+# No usage data sent to Elastic
+telemetry.optIn: false

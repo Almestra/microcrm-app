@@ -8,4 +8,10 @@
 	encode gzip
 	try_files {path} /index.html
 	file_server
+	log {
+		output file /logs/access.log {
+			mode 644
+		}
+		format json
+	}
 }

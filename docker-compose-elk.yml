@@ -1,0 +1,185 @@
+name: microcrm-elk
+
+services:
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    volumes:
+      - elasticsearch-config:/usr/share/elasticsearch/config
+    secrets:
+      - elastic_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        tr -d '\r\n' < /run/secrets/elastic_password | bin/elasticsearch-keystore add --stdin --force bootstrap.password
+        echo "Keystore ready"
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+    volumes:
+      - elasticsearch-config:/usr/share/elasticsearch/config
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:9200:9200"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /usr/share/elasticsearch/logs
+    mem_limit: 1536m
+    cpus: 2
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 | grep -q 'missing authentication credentials'"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
+  accounts:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - EDITOR_USERNAME=${EDITOR_USERNAME:?set it in .env}
+    secrets:
+      - elastic_password
+      - kibana_password
+      - logstash_password
+      - editor_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 64m
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        secret() { tr -d '\r\n' < "/run/secrets/$$1"; }
+        api() {
+          printf 'user = elastic:%s\ndata = %s\n' "$$(secret elastic_password)" "$$2" |
+            curl -sSf -o /dev/null --retry 5 -K - -H 'Content-Type: application/json' "http://elasticsearch:9200/$$1"
+        }
+        api _security/user/kibana_system/_password "{\"password\":\"$$(secret kibana_password)\"}"
+        api _security/role/microcrm_logstash_writer '{"cluster":["monitor"],"indices":[{"names":["logs-microcrm.*-*"],"privileges":["create_doc","auto_configure"]}]}'
+        api _security/user/microcrm_logstash "{\"password\":\"$$(secret logstash_password)\",\"roles\":[\"microcrm_logstash_writer\"]}"
+        api "_security/user/$$EDITOR_USERNAME" "{\"password\":\"$$(secret editor_password)\",\"roles\":[\"editor\"]}"
+        echo "Accounts ready"
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0@sha256:3f5058edf5156bd99aa0c0fb0dac50a662f46e87b56fbbc64a98aa4b21a1e3d4
+    depends_on:
+      accounts:
+        condition: service_completed_successfully
+    volumes:
+      - ./elk/kibana/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+      - kibana-data:/usr/share/kibana/data
+    ports:
+      - "127.0.0.1:5601:5601"
+    secrets:
+      - kibana_password
+      - kibana_encryption_key
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1536m
+    cpus: 2
+    pids_limit: 512
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        KIBANA_SYSTEM_PASSWORD=$$(tr -d '\r\n' < /run/secrets/kibana_password)
+        KIBANA_ENCRYPTION_KEY=$$(tr -d '\r\n' < /run/secrets/kibana_encryption_key)
+        export KIBANA_SYSTEM_PASSWORD KIBANA_ENCRYPTION_KEY
+        exec /usr/local/bin/kibana-docker
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'"]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.6.0@sha256:1d29ec360c788c3525e37e39440a230bbbeff250323bd9ef32761b8904cb518c
+    depends_on:
+      accounts:
+        condition: service_completed_successfully
+    environment:
+      - LS_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - ./elk/logstash/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - logstash-data:/usr/share/logstash/data
+      - back-logs:/logs/back:ro
+      - front-logs:/logs/front:ro
+    secrets:
+      - logstash_password
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:exec
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        MICROCRM_LOGSTASH_PASSWORD=$$(tr -d '\r\n' < /run/secrets/logstash_password)
+        export MICROCRM_LOGSTASH_PASSWORD
+        exec logstash
+
+volumes:
+  elasticsearch-config:
+  elasticsearch-data:
+  kibana-data:
+  logstash-data:
+  back-logs:
+    name: microcrm-back-logs
+    external: true
+  front-logs:
+    name: microcrm-front-logs
+    external: true
+
+secrets:
+  elastic_password:
+    file: ./secrets/elastic_password.txt
+  kibana_password:
+    file: ./secrets/kibana_password.txt
+  logstash_password:
+    file: ./secrets/logstash_password.txt
+  editor_password:
+    file: ./secrets/editor_password.txt
+  kibana_encryption_key:
+    file: ./secrets/kibana_encryption_key.txt

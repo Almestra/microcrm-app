@@ -28,6 +28,8 @@ FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20f
 
 RUN addgroup -S -g 10002 caddy && adduser -S -u 10002 -G caddy caddy
 
+RUN mkdir /logs && chown caddy:caddy /logs
+
 COPY --from=front-build /src/dist/microcrm/browser /app/front
 COPY misc/docker/Caddyfile /etc/caddy/Caddyfile
 
@@ -39,6 +41,8 @@ EXPOSE 443
 FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70 AS back
 
 RUN addgroup -S -g 10001 spring && adduser -S -u 10001 -G spring spring
+
+RUN mkdir /logs && chown spring:spring /logs
 
 COPY --from=back-build /src/build/libs/microcrm.jar /app/back/microcrm.jar
 
